@@ -86,6 +86,20 @@ public final class RedirectPolicyCheck {
         expect("tolerates transient window between",
                 GO, p.onWindowChanged(GOOGLE, SEARCH_CLS, 1200));
 
+        // Real values measured on device (Config): bar tap vs Google app icon.
+        RedirectPolicy real = new RedirectPolicy(Config.LAUNCHER_PKG, Config.GOOGLE_PKG,
+                Config.SEARCH_CLASSES, Config.WINDOW_MS);
+        real.onWindowChanged(Config.LAUNCHER_PKG,
+                Config.LAUNCHER_PKG + ".NexusLauncherActivity", 1000);
+        expect("real: Google app icon (SearchActivity) is NOT redirected", NONE,
+                real.onWindowChanged(Config.GOOGLE_PKG,
+                        Config.GOOGLE_PKG + ".SearchActivity", 1100));
+        real.onWindowChanged(Config.LAUNCHER_PKG,
+                Config.LAUNCHER_PKG + ".NexusLauncherActivity", 2000);
+        expect("real: bar tap (InternalGoogleAppActivityEntrypoint) IS redirected", GO,
+                real.onWindowChanged(Config.GOOGLE_PKG,
+                        Config.GOOGLE_PKG + ".InternalGoogleAppActivityEntrypoint", 2100));
+
         // Null safety.
         p = policy();
         expect("null package", NONE, p.onWindowChanged(null, null, 0));
