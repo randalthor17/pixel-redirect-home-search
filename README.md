@@ -5,17 +5,18 @@ Google app's search screen. This app redirects that tap to the launcher's own ap
 
 ## How it works
 
-1. An accessibility service receives window-state events from only the launcher and the Google app.
-2. `RedirectPolicy` fires when `com.google.android.googlequicksearchbox/.InternalGoogleAppActivityEntrypoint`
-   appears within 1.5 s of the launcher being in front. The Google app icon opens `.SearchActivity`
-   instead, so it is not touched.
-3. The service performs BACK, waits 300 ms, then swipes up from the bottom, which opens the app drawer.
-   With "Swipe up to start search" enabled in Home settings, the keyboard opens too.
+1. An accessibility service receives window-state events from the Google app only.
+2. The bar tap and the Google app icon report the same window class (`GoogleAppActivity`); only the
+   launch alias differs: the bar opens `.InternalGoogleAppActivityEntrypoint`, the icon `.SearchActivity`.
+   So on each new Google window the app asks Shizuku's shell for the top resumed activity (`dumpsys`).
+3. If it is the bar's alias, the service performs BACK, waits 300 ms, then swipes up from the bottom,
+   which opens the app drawer. With "Swipe up to start search" enabled in Home settings, the keyboard opens too.
+4. Without a working Shizuku the service cannot tell the two apart and does nothing (it logs why).
 
 ## Status
 
 - `RedirectPolicy` + `Config`: unit-tested on a plain JVM (`./scripts/test-core.sh`).
-- Android code (service, Shizuku grant, UI): compiles in CI (GitHub Actions) but has **not been run on a device yet**.
+- Android code (service, Shizuku probe and grant, UI): compiles in CI (GitHub Actions). The redirect itself is **not yet confirmed on a device**.
 
 ## Build
 
@@ -40,10 +41,11 @@ Watch what the service sees:
 
     adb logcat -s SearchRedirect:*
 
-Tap the home search bar: expect `window ... InternalGoogleAppActivityEntrypoint`, then `redirect`.
-If the redirect does not fire, the logged `window` lines show the real class names to put in `Config`.
+Tap the home search bar: expect `window ... GoogleAppActivity`, then `top=...InternalGoogleAppActivityEntrypoint (N ms)`, then `redirect`.
+The `N ms` is the probe latency, which is how long the Google screen stays visible before the redirect.
 
 ## Known limits
 
 - The Google search screen is visible for roughly 300-500 ms before the drawer opens.
-- A Google Search widget placed elsewhere on the home screen is redirected too.
+- Anything else that opens the bar's alias (for example a Google Search widget placed on the home screen) is redirected too.
+- Needs Shizuku running; after a reboot, start Shizuku again.

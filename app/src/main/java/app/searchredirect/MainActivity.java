@@ -42,14 +42,15 @@ public class MainActivity extends Activity {
     private final ServiceConnection connection = new ServiceConnection() {
         @Override
         public void onServiceConnected(ComponentName name, IBinder binder) {
-            IGrantService service = IGrantService.Stub.asInterface(binder);
+            IShellService service = IShellService.Stub.asInterface(binder);
             try {
                 note = "pm grant: " + service.grant(getPackageName(),
                         Manifest.permission.WRITE_SECURE_SETTINGS);
             } catch (RemoteException e) {
                 note = "grant failed: " + e;
             }
-            Shizuku.unbindUserService(userServiceArgs, connection, true);
+            // remove=false: the accessibility service may share this shell process.
+            Shizuku.unbindUserService(userServiceArgs, connection, false);
             enableService();
             refresh();
         }
@@ -113,11 +114,7 @@ public class MainActivity extends Activity {
                 Shizuku.requestPermission(REQ_SHIZUKU);
                 return;
             }
-            userServiceArgs = new Shizuku.UserServiceArgs(
-                    new ComponentName(getPackageName(), GrantService.class.getName()))
-                    .processNameSuffix("grant")
-                    .daemon(false)
-                    .version(1);
+            userServiceArgs = ShizukuShell.args(this);
             Shizuku.bindUserService(userServiceArgs, connection);
         } catch (Throwable t) {
             note = "Shizuku error: " + t;

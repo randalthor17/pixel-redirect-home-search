@@ -5,11 +5,11 @@ import java.io.InputStreamReader;
 
 /**
  * Shizuku UserService: instantiated by Shizuku in a separate process that runs
- * as the shell user, which may `pm grant` WRITE_SECURE_SETTINGS.
+ * as the shell user. It can `pm grant` WRITE_SECURE_SETTINGS and run `dumpsys`.
  */
-public class GrantService extends IGrantService.Stub {
+public class ShellService extends IShellService.Stub {
 
-    public GrantService() {
+    public ShellService() {
         // Shizuku requires a public no-arg (or Context) constructor.
     }
 
@@ -35,6 +35,29 @@ public class GrantService extends IGrantService.Stub {
             return "exit=" + code + " " + out.toString().trim();
         } catch (Exception e) {
             return "error: " + e;
+        }
+    }
+
+    @Override
+    public String topResumedActivity() {
+        try {
+            Process p = new ProcessBuilder("dumpsys", "activity", "activities")
+                    .redirectErrorStream(true)
+                    .start();
+            try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream()))) {
+                String line;
+                while ((line = r.readLine()) != null) {
+                    String component = TopActivityParser.fromLine(line);
+                    if (component != null) {
+                        p.destroy(); // the dump is large; the answer is in the first matching line
+                        return component;
+                    }
+                }
+            }
+            p.waitFor();
+            return "";
+        } catch (Exception e) {
+            return "";
         }
     }
 }
