@@ -3,27 +3,69 @@ package app.searchredirect;
 import android.Manifest;
 import android.app.Activity;
 import android.content.ComponentName;
+import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
+import android.os.IBinder;
+import android.os.RemoteException;
 import android.provider.Settings;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import rikka.shizuku.Shizuku;
+
 /**
- * Minimal status screen. Enables the accessibility service by writing the
- * secure setting directly, which needs WRITE_SECURE_SETTINGS (granted once
- * over ADB now, via Shizuku in a later step).
+ * Status screen. Gets WRITE_SECURE_SETTINGS through Shizuku (runs `pm grant`
+ * as the shell user), then enables the accessibility service by writing the
+ * secure setting directly. The manual `adb shell pm grant` still works.
  */
 public class MainActivity extends Activity {
 
+    private static final int REQ_SHIZUKU = 1;
+
     private TextView status;
+    private String note = "";
+
+    private Shizuku.UserServiceArgs userServiceArgs;
+
+    private final Shizuku.OnRequestPermissionResultListener permissionListener =
+            (requestCode, grantResult) -> {
+                if (requestCode == REQ_SHIZUKU && grantResult == PackageManager.PERMISSION_GRANTED) {
+                    grantViaShizuku();
+                } else {
+                    note = "Shizuku permission was denied.";
+                    refresh();
+                }
+            };
+
+    private final ServiceConnection connection = new ServiceConnection() {
+        @Override
+        public void onServiceConnected(ComponentName name, IBinder binder) {
+            IGrantService service = IGrantService.Stub.asInterface(binder);
+            try {
+                note = "pm grant: " + service.grant(getPackageName(),
+                        Manifest.permission.WRITE_SECURE_SETTINGS);
+            } catch (RemoteException e) {
+                note = "grant failed: " + e;
+            }
+            Shizuku.unbindUserService(userServiceArgs, connection, true);
+            enableService();
+            refresh();
+        }
+
+        @Override
+        public void onServiceDisconnected(ComponentName name) {
+            // Nothing to clean up: the service is unbound right after use.
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        int pad = (int) (16 * getResources().getDisplayMetrics().density);
+        Shizuku.addRequestPermissionResultListener(permissionListener);
 
+        int pad = (int) (16 * getResources().getDisplayMetrics().density);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(pad, pad, pad, pad);
@@ -31,22 +73,56 @@ public class MainActivity extends Activity {
         status = new TextView(this);
         status.setTextIsSelectable(true);
 
-        Button enable = new Button(this);
-        enable.setText("Enable service");
-        enable.setOnClickListener(v -> {
+        Button shizukuButton = new Button(this);
+        shizukuButton.setText("Grant via Shizuku and enable");
+        shizukuButton.setOnClickListener(v -> grantViaShizuku());
+
+        Button enableButton = new Button(this);
+        enableButton.setText("Enable service");
+        enableButton.setOnClickListener(v -> {
             enableService();
             refresh();
         });
 
         root.addView(status);
-        root.addView(enable);
+        root.addView(shizukuButton);
+        root.addView(enableButton);
         setContentView(root);
+    }
+
+    @Override
+    protected void onDestroy() {
+        Shizuku.removeRequestPermissionResultListener(permissionListener);
+        super.onDestroy();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         refresh();
+    }
+
+    private void grantViaShizuku() {
+        try {
+            if (!Shizuku.pingBinder()) {
+                note = "Shizuku is not running. Start it first.";
+                refresh();
+                return;
+            }
+            if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
+                Shizuku.requestPermission(REQ_SHIZUKU);
+                return;
+            }
+            userServiceArgs = new Shizuku.UserServiceArgs(
+                    new ComponentName(getPackageName(), GrantService.class.getName()))
+                    .processNameSuffix("grant")
+                    .daemon(false)
+                    .version(1);
+            Shizuku.bindUserService(userServiceArgs, connection);
+        } catch (Throwable t) {
+            note = "Shizuku error: " + t;
+            refresh();
+        }
     }
 
     private boolean canWriteSecure() {
@@ -91,8 +167,11 @@ public class MainActivity extends Activity {
         StringBuilder sb = new StringBuilder();
         sb.append("WRITE_SECURE_SETTINGS: ").append(canWriteSecure() ? "granted" : "missing").append('\n');
         sb.append("Service: ").append(serviceEnabled() ? "enabled" : "disabled").append('\n');
+        if (!note.isEmpty()) {
+            sb.append('\n').append(note).append('\n');
+        }
         if (!canWriteSecure()) {
-            sb.append("\nGrant once with:\nadb shell pm grant ")
+            sb.append("\nOr grant manually:\nadb shell pm grant ")
                     .append(getPackageName())
                     .append(" android.permission.WRITE_SECURE_SETTINGS\n");
         }
