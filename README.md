@@ -15,8 +15,7 @@ Google app's search screen. This app redirects that tap to the launcher's own ap
 ## Status
 
 - `RedirectPolicy` + `Config`: unit-tested on a plain JVM (`./scripts/test-core.sh`).
-- `RedirectService`, `MainActivity`, manifest, Gradle: written but **not yet compiled or run**.
-  Needs a device test.
+- Android code (service, Shizuku grant, UI): compiles in CI (GitHub Actions) but has **not been run on a device yet**.
 
 ## Build
 
@@ -28,11 +27,16 @@ Needs JDK 17, the Android SDK (platform 36) and Gradle 8.11+. No wrapper is chec
 On NixOS, AGP's downloaded `aapt2` usually does not run; point Gradle at the SDK's copy:
 `-Pandroid.aapt2FromMavenOverride=$ANDROID_HOME/build-tools/<version>/aapt2`.
 
-## Enable (until the Shizuku step exists)
+## Enable
+
+With Shizuku running: open the app, tap "Grant via Shizuku and enable", and approve Shizuku's prompt.
+The app runs `pm grant ... WRITE_SECURE_SETTINGS` as the shell user and turns the service on.
+
+Without Shizuku, grant once over ADB, then tap "Enable service":
 
     adb shell pm grant app.searchredirect android.permission.WRITE_SECURE_SETTINGS
 
-Open the app, tap "Enable service". Then watch what the service sees:
+Watch what the service sees:
 
     adb logcat -s SearchRedirect:*
 
