@@ -25,6 +25,7 @@ final class Config {
     /** One window opening emits several events; probe at most once per this interval. */
     static final long DEBOUNCE_MS = 1000;
 
-    /** Wait after BACK so the launcher is settled before swiping up. */
-    static final long SWIPE_DELAY_MS = 300;
+    /** Opens the launcher's app drawer. Confirmed on a Pixel 8a with `adb shell am start -a ...`. */
+    static final String[] ALL_APPS_ARGV = {
+            "am", "start", "-a", "android.intent.action.ALL_APPS"};
 }

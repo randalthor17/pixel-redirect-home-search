@@ -13,7 +13,7 @@ final class ShizukuShell {
     private ShizukuShell() {}
 
     /** Bump when IShellService or ShellService changes, so Shizuku restarts the process. */
-    private static final int VERSION = 2;
+    private static final int VERSION = 3;
 
     static Shizuku.UserServiceArgs args(Context context) {
         return new Shizuku.UserServiceArgs(

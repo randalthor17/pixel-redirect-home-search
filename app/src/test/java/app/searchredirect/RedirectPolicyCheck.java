@@ -59,6 +59,10 @@ public final class RedirectPolicyCheck {
         check("empty probe result is NOT a bar tap", !p.isBarTap(""));
         check("null probe result is NOT a bar tap", !p.isBarTap(null));
 
+        check("all-apps command is exactly the one verified on device",
+                java.util.Arrays.equals(Config.ALL_APPS_ARGV,
+                        new String[] {"am", "start", "-a", "android.intent.action.ALL_APPS"}));
+
         if (failures > 0) {
             System.out.println(failures + " FAILED");
             System.exit(1);

@@ -9,8 +9,9 @@ Google app's search screen. This app redirects that tap to the launcher's own ap
 2. The bar tap and the Google app icon report the same window class (`GoogleAppActivity`); only the
    launch alias differs: the bar opens `.InternalGoogleAppActivityEntrypoint`, the icon `.SearchActivity`.
    So on each new Google window the app asks Shizuku's shell for the top resumed activity (`dumpsys`).
-3. If it is the bar's alias, the service performs BACK, waits 300 ms, then swipes up from the bottom,
-   which opens the app drawer. With "Swipe up to start search" enabled in Home settings, the keyboard opens too.
+3. If it is the bar's alias, the shell runs `am start -a android.intent.action.ALL_APPS`, which brings the
+   launcher forward with the app drawer open. (An earlier BACK-then-swipe version was racy: the first BACK
+   only hid the keyboard, and the swipe then scrolled the Google app.)
 4. Without a working Shizuku the service cannot tell the two apart and does nothing (it logs why).
 
 ## Status
@@ -41,8 +42,8 @@ Watch what the service sees:
 
     adb logcat -s SearchRedirect:*
 
-Tap the home search bar: expect `window ... GoogleAppActivity`, then `top=...InternalGoogleAppActivityEntrypoint (N ms)`, then `redirect`.
-The `N ms` is the probe latency, which is how long the Google screen stays visible before the redirect.
+Tap the home search bar: expect `window ... GoogleAppActivity`, then `top=...InternalGoogleAppActivityEntrypoint (N ms)`, then `redirect: openAllApps -> exit=0 ... (M ms total)`.
+`M ms` is how long the Google screen stays visible before the drawer opens.
 
 ## Known limits
 

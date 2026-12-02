@@ -39,6 +39,23 @@ public class ShellService extends IShellService.Stub {
     }
 
     @Override
+    public String openAllApps() {
+        try {
+            Process p = new ProcessBuilder(Config.ALL_APPS_ARGV).redirectErrorStream(true).start();
+            StringBuilder out = new StringBuilder();
+            try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream()))) {
+                String line;
+                while ((line = r.readLine()) != null) {
+                    out.append(line).append(' ');
+                }
+            }
+            return "exit=" + p.waitFor() + " " + out.toString().trim();
+        } catch (Exception e) {
+            return "error: " + e;
+        }
+    }
+
+    @Override
     public String topResumedActivity() {
         try {
             Process p = new ProcessBuilder("dumpsys", "activity", "activities")

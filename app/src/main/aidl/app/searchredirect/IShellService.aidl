@@ -10,4 +10,7 @@ interface IShellService {
 
     // Component of the top resumed activity, e.g. "pkg/.Class"; "" if unknown.
     String topResumedActivity() = 2;
+
+    // Runs `am start -a android.intent.action.ALL_APPS` (opens the launcher's app drawer).
+    String openAllApps() = 3;
 }

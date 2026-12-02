@@ -1,16 +1,11 @@
 package app.searchredirect;
 
 import android.accessibilityservice.AccessibilityService;
-import android.accessibilityservice.GestureDescription;
 import android.content.ComponentName;
 import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
-import android.graphics.Path;
-import android.os.Handler;
 import android.os.IBinder;
-import android.os.Looper;
 import android.os.SystemClock;
-import android.util.DisplayMetrics;
 import android.util.Log;
 import android.view.accessibility.AccessibilityEvent;
 
@@ -23,13 +18,12 @@ import rikka.shizuku.Shizuku;
  * Listens to window changes of the Google app only (see accessibility_service_config.xml).
  * The window class is the same for the home-bar search screen and the Google app
  * icon, so on each new Google window it asks Shizuku's shell which launch alias is
- * on top. If it is the bar's alias: go back, then swipe up to open the app drawer.
+ * on top. If it is the bar's alias: open the app drawer with `am start -a ALL_APPS`.
  */
 public class RedirectService extends AccessibilityService {
 
     private static final String TAG = "SearchRedirect";
 
-    private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private RedirectPolicy policy;
     private volatile IShellService shell;
@@ -105,7 +99,9 @@ public class RedirectService extends AccessibilityService {
                 String top = s.topResumedActivity();
                 Log.i(TAG, "top=" + top + " (" + (SystemClock.uptimeMillis() - started) + " ms)");
                 if (policy.isBarTap(top)) {
-                    handler.post(this::redirect);
+                    String result = s.openAllApps();
+                    Log.i(TAG, "redirect: openAllApps -> " + result + " ("
+                            + (SystemClock.uptimeMillis() - started) + " ms total)");
                 }
             } catch (Throwable t) {
                 Log.w(TAG, "probe failed", t);
@@ -131,26 +127,6 @@ public class RedirectService extends AccessibilityService {
             Log.w(TAG, "unbind failed", t);
         }
         super.onDestroy();
-    }
-
-    private void redirect() {
-        Log.i(TAG, "redirect: back, then swipe up");
-        performGlobalAction(GLOBAL_ACTION_BACK);
-        handler.postDelayed(this::swipeUp, Config.SWIPE_DELAY_MS);
-    }
-
-    /** Same swipe that opened the drawer via `adb shell input swipe 540 2000 540 800 150`. */
-    private void swipeUp() {
-        DisplayMetrics dm = getResources().getDisplayMetrics();
-        float x = dm.widthPixels / 2f;
-        Path path = new Path();
-        path.moveTo(x, dm.heightPixels * 0.83f);
-        path.lineTo(x, dm.heightPixels * 0.33f);
-        GestureDescription gesture = new GestureDescription.Builder()
-                .addStroke(new GestureDescription.StrokeDescription(path, 0, 150))
-                .build();
-        boolean ok = dispatchGesture(gesture, null, null);
-        Log.i(TAG, "swipe dispatched=" + ok);
     }
 
     private static String toStr(CharSequence cs) {
